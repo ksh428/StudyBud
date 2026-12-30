@@ -1,17 +1,19 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap");
 
 :root {
-  --color-main: #080808;
-  --color-main-light: #0d1108;
-  --color-dark: #aa4343;
-  --color-dark-medium: #141414;
-  --color-dark-light: #080808;
-  --color-light: #e5e5e5;
-  --color-gray: #8b8b8b;
-  --color-light-gray: #dcf310;
-  --color-bg: #991111;
-  --color-success: #228b51;
-  --color-error: #fc0b0b;
+  --color-main: #1f3a5f;
+  --color-main-light: #17324f;
+  --color-dark: #ffffff;
+  --color-dark-medium: #dce3ea;
+  --color-dark-light: #f5f7fa;
+  --color-light: #243041;
+  --color-gray: #667085;
+  --color-light-gray: #243041;
+  --color-bg: #f5f7fa;
+  --color-accent: #0f766e;
+  --color-accent-soft: #e6f4f1;
+  --color-success: #2e7d32;
+  --color-error: #c2413a;
 }
 /*========== base styles ==========*/
 
@@ -57,7 +59,7 @@ img {
 
 a {
   display: inline-block;
-  color: var(--color-main);
+  color: var(--color-accent);
   text-decoration: none;
 }
 
@@ -199,7 +201,7 @@ a {
 
 .scroll::-webkit-scrollbar {
   width: 0.6rem;
-  background-color: rgb(41, 41, 46);
+  background-color: var(--color-dark-medium);
 }
 
 .scroll::-webkit-scrollbar-thumb {
@@ -266,7 +268,7 @@ a {
 
 .header {
   padding: 1.5rem;
-  background-color: var(--color-dark);
+  background-color: var(--color-main);
 }
 
 .header > .container {
@@ -289,7 +291,7 @@ a {
 .header__logo > h1 {
   font-weight: 700;
   font-size: 2rem;
-  color: var(--color-light);
+  color: var(--color-dark);
 }
 
 .header__search > label {
@@ -349,7 +351,7 @@ a {
   align-items: center;
   font-weight: 500;
   text-decoration: none;
-  color: var(--color-gray);
+  color: var(--color-dark);
 }
 
 .header__menu img {
@@ -361,7 +363,7 @@ a {
 }
 
 .header__menu span {
-  color: var(--color-main);
+  color: var(--color-dark-medium);
   font-weight: 500;
   font-size: 1.4rem;
   display: block;
@@ -370,7 +372,7 @@ a {
 .header__menu svg {
   width: 1.6rem;
   height: 1.6rem;
-  fill: var(--color-dark-light);
+  fill: var(--color-dark);
 }
 
 .dropdown-button {
@@ -381,7 +383,7 @@ a {
 }
 
 .dropdown-button:hover svg {
-  fill: var(--color-main);
+  fill: var(--color-accent-soft);
 }
 
 /*==============================
@@ -562,7 +564,7 @@ a {
 .topics__header h2 {
   text-transform: uppercase;
   font-weight: 500;
-  color: var(--color-dark-light);
+  color: var(--color-light);
 }
 
 .topics__list {
@@ -585,7 +587,8 @@ a {
 
 .topics__list li a span {
   padding: 0.5rem 1rem;
-  background-color: var(--color-dark);
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
   border-radius: 3px;
   font-size: 1.3rem;
   font-weight: 700;
@@ -634,7 +637,7 @@ a {
 
 .roomList__header p {
   font-weight: 500;
-  color: var(--color-dark-light);
+  color: var(--color-gray);
 }
 
 /*========== Room List Room ==========*/
@@ -719,7 +722,8 @@ a {
 
 .roomListRoom__topic {
   padding: 5px 1.5rem;
-  background-color: var(--color-dark-medium);
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
   border-radius: 5rem;
   font-weight: 500;
   font-size: 1.3rem;
@@ -881,7 +885,7 @@ a {
 
 .profile__about h3 {
   text-transform: uppercase;
-  color: var(--color-dark-light);
+  color: var(--color-light);
   margin-bottom: 0.5rem;
 }
 
@@ -890,7 +894,7 @@ a {
 }
 
 .profile-page .roomList__header h2 {
-  color: var(--color-dark-light);
+  color: var(--color-light);
 }
 
 /*==============================
@@ -1032,8 +1036,8 @@ a {
 
 .room__topics {
   padding: 0.5rem 1.5rem;
-  background: var(--color-dark-light);
-  color: var(--color-light);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
   display: inline-block;
   font-size: 1.4rem;
   border-radius: 1.5rem;
@@ -1062,7 +1066,7 @@ a {
 }
 
 .thread {
-  border-left: 2px solid var(--color-dark);
+  border-left: 2px solid var(--color-accent);
   padding-left: 1rem;
   margin: 2rem 0;
   padding: 2rem;
@@ -1075,7 +1079,7 @@ a {
 }
 
 .thread__top svg {
-  fill: var(--color-dark-light);
+  fill: var(--color-gray);
 }
 
 .thread__author {
