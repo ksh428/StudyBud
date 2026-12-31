@@ -3,6 +3,6 @@ from . import views
 
 urlpatterns=[
     path('',views.getRoutes),
-    path('rooms/',views.getRooms),
-    path('rooms/<int:pk>/',views.getRoom),
+    path('rooms/',views.RoomList.as_view()),
+    path('rooms/<int:pk>/',views.RoomDetail.as_view(),name='room-detail'),
 ]

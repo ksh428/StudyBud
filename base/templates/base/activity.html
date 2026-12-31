@@ -28,7 +28,7 @@
                 </div>
                 <p>
                   @{{message.user}}
-                  <span>{{message.created|timesince}} days ago</span>
+                  <span>{{message.created|timesince}} ago</span>
                 </p>
               </a>
               {% if request.user == message.user %}

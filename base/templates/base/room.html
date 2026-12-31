@@ -19,8 +19,8 @@
               <h3>Study Room</h3>
             </div>
 
-            {% if room.host == request.user %}
             <div class="room__topRight">
+              {% if room.host == request.user %}
               <a href="{% url 'update-room' room.pk %}">
                 <svg
                   enable-background="new 0 0 24 24"
@@ -55,8 +55,19 @@
                   ></path>
                 </svg>
               </a>
+              {% endif %}
+              {% if request.user.is_authenticated %}
+              <form action="{% url 'room-membership' room.pk %}" method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="{% if is_participant %}leave{% else %}join{% endif %}" />
+                <button type="submit" class="btn btn--main">
+                  {% if is_participant %}Leave Room{% else %}Join Room{% endif %}
+                </button>
+              </form>
+              {% else %}
+              <a href="{% url 'login' %}" class="btn btn--main">Log in to join</a>
+              {% endif %}
             </div>
-            {% endif %}
 
         
           </div>
@@ -64,7 +75,7 @@
             <div class="room__header scroll">
               <div class="room__info">
                 <h3>{{room.name}}</h3>
-                <span>{{room.created|timesince}} days ago</span>
+                <span>{{room.created|timesince}} ago</span>
               </div>
               <div class="room__hosted">
                 <p>Hosted By</p>
@@ -94,7 +105,7 @@
                         </div>
                         <span>@{{message.user.username}}</span>
                       </a>
-                      <span class="thread__date">{{message.created|timesince}} day ago</span>
+                      <span class="thread__date">{{message.created|timesince}} ago</span>
                     </div>
                     {% if request.user == message.user %}
                     <a href="{% url 'delete-message' message.id %}">
@@ -117,16 +128,20 @@
               </div>
             </div>
           </div>
-          {% if user.is_authenticated %}
+          {% if request.user.is_authenticated and is_participant %}
           <div class="room__message">
             <form action="" method='POST'>
             {% csrf_token %}
-            <input name="body" placeholder="Write your message here..." />
+            <input name="body" placeholder="Write your message here..." required />
             </form>
+          </div>
+          {% elif request.user.is_authenticated %}
+          <div class="room__message">
+          <span>Join this room to start participating.</span>
           </div>
           {% else %}
           <div class="room__message">
-          <span>Please login to join the discussion!!</span>
+          <span>Please log in to join the discussion.</span>
           </div>
 
           {% endif %}

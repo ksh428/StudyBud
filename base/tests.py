@@ -1,3 +1,212 @@
-from django.test import TestCase
+from datetime import timedelta
 
-# Create your tests here.
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from .models import Message, Room, Topic, User
+
+
+class RoomAPIPermissionTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.topic = Topic.objects.create(name='Python')
+        self.host = User.objects.create_user(
+            username='room-host',
+            email='host@example.com',
+            password='test-password',
+            name='Host Name',
+        )
+        self.participant = User.objects.create_user(
+            username='room-participant',
+            email='participant@example.com',
+            password='test-password',
+            name='Participant Name',
+        )
+        self.room = Room.objects.create(
+            name='Python help',
+            topic=self.topic,
+            host=self.host,
+        )
+        self.room.participants.add(self.participant)
+
+    def test_anonymous_can_list_rooms(self):
+        response = self.client.get('/api/rooms/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(
+            response.data[0]['url'],
+            'http://testserver/api/rooms/{}/'.format(self.room.pk),
+        )
+        self.assertEqual(
+            response.data[0]['host'],
+            {'id': self.host.pk, 'username': 'room-host', 'name': 'Host Name'},
+        )
+        self.assertEqual(
+            response.data[0]['participants'],
+            [
+                {
+                    'id': self.participant.pk,
+                    'username': 'room-participant',
+                    'name': 'Participant Name',
+                }
+            ],
+        )
+        self.assertEqual(response.data[0]['topic'], 'Python')
+
+    def test_anonymous_can_retrieve_a_room(self):
+        response = self.client.get('/api/rooms/{}/'.format(self.room.pk))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['name'], self.room.name)
+
+    def test_room_timestamp_does_not_repeat_days(self):
+        Room.objects.filter(pk=self.room.pk).update(
+            created=timezone.now() - timedelta(days=5),
+        )
+
+        response = self.client.get('/')
+        content = response.content.decode().replace('\xa0', ' ')
+
+        self.assertIn('5 days ago', content)
+        self.assertNotIn('5 days days ago', content)
+
+    def test_anonymous_cannot_write_to_room_api(self):
+        response = self.client.post('/api/rooms/', {})
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_logout_requires_post(self):
+        self.client.force_login(self.host)
+
+        response = self.client.get('/logout/')
+
+        self.assertEqual(response.status_code, 405)
+        self.assertIn('_auth_user_id', self.client.session)
+
+    def test_logout_post_clears_the_current_session(self):
+        self.client.force_login(self.host)
+
+        response = self.client.post('/logout/')
+
+        self.assertRedirects(response, '/')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_authenticated_navbar_renders_logout_form(self):
+        self.client.force_login(self.host)
+
+        response = self.client.get('/')
+
+        self.assertContains(response, 'action="/logout/" method="POST"')
+        self.assertContains(response, 'class="header__logout"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
+    def test_update_profile_back_link_uses_the_users_profile_route(self):
+        self.client.force_login(self.host)
+
+        response = self.client.get('/update-user/')
+
+        self.assertContains(
+            response,
+            'href="/profile/{}/"'.format(self.host.pk),
+        )
+
+    def test_authenticated_user_can_create_room_and_cannot_set_host(self):
+        self.client.force_authenticate(user=self.participant)
+
+        response = self.client.post(
+            '/api/rooms/',
+            {
+                'name': 'Django help',
+                'topic': 'Django',
+                'description': 'Questions about Django',
+                'host': self.host.pk,
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 201)
+        created_room = Room.objects.get(name='Django help')
+        self.assertEqual(created_room.host, self.participant)
+        self.assertEqual(created_room.topic.name, 'Django')
+
+    def test_only_room_host_can_update_room(self):
+        self.client.force_authenticate(user=self.participant)
+        response = self.client.patch(
+            '/api/rooms/{}/'.format(self.room.pk),
+            {'name': 'Changed by another user'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.name, 'Python help')
+
+        self.client.force_authenticate(user=self.host)
+        response = self.client.patch(
+            '/api/rooms/{}/'.format(self.room.pk),
+            {'name': 'Updated by host'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.name, 'Updated by host')
+
+    def test_only_room_host_can_delete_room(self):
+        self.client.force_authenticate(user=self.participant)
+        response = self.client.delete('/api/rooms/{}/'.format(self.room.pk))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Room.objects.filter(pk=self.room.pk).exists())
+
+        self.client.force_authenticate(user=self.host)
+        response = self.client.delete('/api/rooms/{}/'.format(self.room.pk))
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Room.objects.filter(pk=self.room.pk).exists())
+
+    def test_authenticated_user_can_join_and_leave_a_room(self):
+        self.client.force_login(self.host)
+
+        response = self.client.get('/room/{}/'.format(self.room.pk))
+        self.assertContains(response, 'Join Room')
+        response = self.client.post(
+            '/room/{}/membership/'.format(self.room.pk),
+            {'action': 'join'},
+        )
+        self.assertRedirects(response, '/room/{}/'.format(self.room.pk))
+        self.assertTrue(self.room.participants.filter(pk=self.host.pk).exists())
+
+        response = self.client.get('/room/{}/'.format(self.room.pk))
+        self.assertContains(response, 'Leave Room')
+        response = self.client.post(
+            '/room/{}/membership/'.format(self.room.pk),
+            {'action': 'leave'},
+        )
+        self.assertRedirects(response, '/room/{}/'.format(self.room.pk))
+        self.assertFalse(self.room.participants.filter(pk=self.host.pk).exists())
+
+    def test_room_membership_requires_authentication(self):
+        response = self.client.post(
+            '/room/{}/membership/'.format(self.room.pk),
+            {'action': 'join'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.room.participants.filter(pk=self.host.pk).exists())
+
+    def test_nonparticipant_cannot_post_to_room(self):
+        self.client.force_login(self.host)
+
+        response = self.client.post(
+            '/room/{}/'.format(self.room.pk),
+            {'body': 'I should join first'},
+        )
+
+        self.assertRedirects(response, '/room/{}/'.format(self.room.pk))
+        self.assertFalse(
+            Message.objects.filter(room=self.room, user=self.host).exists(),
+        )
+        self.assertFalse(self.room.participants.filter(pk=self.host.pk).exists())

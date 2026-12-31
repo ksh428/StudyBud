@@ -5,11 +5,12 @@ from pickletools import read_uint1
 from pydoc import pager
 from pydoc_data.topics import topics
 from django.http import HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from .models import Room,Topic,Message,User
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.contrib.auth import authenticate,login,logout
+from django.views.decorators.http import require_POST
 from .forms import RoomForm,UserForm,MyUserCreationForm
 
 
@@ -39,6 +40,7 @@ def loginPage(request):
     context={'page':page}
     return render(request,'base/login_register.html',context)
 
+@require_POST
 def logoutuser(request):
     logout(request)
     return redirect('home')
@@ -87,23 +89,42 @@ def room(request,pk):
     #get the meaasges of this particular room
     room_messages=room.message_set.all()
     participants=room.participants.all()
+    is_participant = request.user.is_authenticated and participants.filter(pk=request.user.pk).exists()
     if request.method=='POST':
+        if not request.user.is_authenticated:
+            return redirect('login')
+        if not is_participant:
+            messages.info(request, 'Join this room before sending messages.')
+            return redirect('room', pk=room.id)
         message=Message.objects.create(
             user=request.user,
             room=room,
             body=request.POST['body']
         )
-        #add this user as a participant in the room
-        room.participants.add(request.user)
-        # message.save()
         return redirect('room',pk=room.id)
 
     context={
         'room':room,
         'room_messages':room_messages,
         'participants':participants,
+        'is_participant':is_participant,
     }
     return render(request,'base/room.html',context)
+
+@login_required(login_url='login')
+@require_POST
+def roomMembership(request, pk):
+    room = get_object_or_404(Room, pk=pk)
+    action = request.POST.get('action')
+
+    if action == 'join':
+        room.participants.add(request.user)
+    elif action == 'leave':
+        room.participants.remove(request.user)
+    else:
+        return HttpResponse('Invalid membership action', status=400)
+
+    return redirect('room', pk=room.pk)
 
 
 def userProfile(request,pk):
