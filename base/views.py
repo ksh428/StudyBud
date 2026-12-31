@@ -185,7 +185,7 @@ def deleteRoom(request,pk):
     if request.method=='POST':
         room.delete()
         return redirect('home')
-    return render(request,'base/delete.html',{'obj':room})
+    return render(request,'base/delete.html',{'obj':room, 'room':room})
 
 @login_required(login_url='login')
 def deleteMessage(request,pk):

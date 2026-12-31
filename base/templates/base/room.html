@@ -86,11 +86,10 @@
                   <span>@{{room.host.username}}</span>
                 </a>
               </div>
-              {% comment %} <div class="room__details">
-                Lorem ipsum dolor sit, amet consectetur adipisicing elit. Quasi, tenetur laudantium? Dicta repellendus
-                rerum consectetur, voluptatem repudiandae eum ea porro cupiditate provident nulla, deserunt, ab ipsum
-                corporis laboriosam deleniti molestias?
-              </div> {% endcomment %}
+              <details id="room-details">
+                <summary>Room description</summary>
+                <p aria-live="polite">{{ room.description|default:"No description yet." }}</p>
+              </details>
               <span class="room__topics">{{room.topic}}</span>
             </div>
             <div class="room__conversation">
@@ -168,4 +167,24 @@
         <!--  End -->
       </div>
     </main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const details = document.getElementById("room-details");
+  const description = details.querySelector("p");
+  details.addEventListener("toggle", async () => {
+    if (!details.open || details.dataset.loading) return;
+    details.dataset.loading = "true";
+    try {
+      const room = await requestRoom("{% url 'room-detail' room.pk %}");
+      description.textContent = room.description || "No description yet.";
+    } catch (error) {
+      // Keep the server-rendered description available when offline.
+      console.warn(error.message);
+    } finally {
+      delete details.dataset.loading;
+    }
+  });
+</script>
 {% endblock %}

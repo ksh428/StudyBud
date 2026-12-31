@@ -19,8 +19,9 @@
             </div>
         </div>
         <div class="layout__body">
-            <form class="form" method="POST" action="">
+            <form class="form" method="POST" action="" {% if room %}id="delete-room"{% endif %}>
             {% csrf_token %}
+            {% if room %}<p role="alert" hidden></p>{% endif %}
                 <div class="form__group">
                     <p>Are you sure you want to delete " {{obj}}"?</p>
                 </div>
@@ -35,4 +36,16 @@
 </div>
 </main>
 
+{% endblock %}
+
+{% block scripts %}
+{% if room %}
+<script>
+  bindRoomForm(document.getElementById("delete-room"), {
+    url: "{% url 'room-detail' room.pk %}",
+    method: "DELETE",
+    successUrl: "{% url 'home' %}"
+  });
+</script>
+{% endif %}
 {% endblock %}

@@ -30,6 +30,27 @@ class RoomAPIPermissionTests(TestCase):
         )
         self.room.participants.add(self.participant)
 
+    def test_room_forms_with_session_and_csrf(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(self.host)
+        page = client.get('/create-room')
+        self.assertContains(page, 'method: "POST"')
+        self.assertEqual(client.post('/api/rooms/', {'name': 'Blocked'}).status_code, 403)
+        headers = {'HTTP_X_CSRFTOKEN': client.cookies['csrftoken'].value}
+        created = client.post('/api/rooms/', {'name': 'New', 'topic': 'Python'}, **headers)
+        self.assertEqual(created.status_code, 201)
+        room = Room.objects.get(name='New')
+        endpoint = f'/api/rooms/{room.pk}/'
+        self.assertContains(client.get(f'/room/{room.pk}/'), f'requestRoom("{endpoint}")')
+        self.assertContains(client.get(f'/update-room/{room.pk}/'), 'method: "PATCH"')
+        self.assertEqual(client.patch(endpoint, {'description': 'Updated'}, **headers).status_code, 200)
+        self.assertEqual(client.get(endpoint).data['description'], 'Updated')
+        self.assertContains(client.get(f'/delete-room/{room.pk}/'), 'method: "DELETE"')
+        message = Message.objects.create(room=room, user=self.host, body='Hello')
+        self.assertNotContains(client.get(f'/delete-message/{message.pk}/'), 'bindRoomForm')
+        self.assertEqual(client.delete(endpoint, **headers).status_code, 204)
+        self.assertFalse(Room.objects.filter(pk=room.pk).exists())
+
     def test_anonymous_can_list_rooms(self):
         response = self.client.get('/api/rooms/')
 

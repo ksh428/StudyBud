@@ -19,8 +19,9 @@
           </div>
         </div>
         <div class="layout__body">
-          <form class="form" action="" method='POST'>
+          <form id="room-form" class="form" action="" method="POST">
           {% csrf_token %}
+          <p role="alert" hidden></p>
           <div class="form__group">
               <label for="room_topic">Topic Name</label>
               <input required type="text" value="{{room.topic.name}}" name="topic" list="topic-list"/>
@@ -35,12 +36,12 @@
             </div>
          
           <div class="form__group">
-            <label for="room_name">Room Name</label>
+            <label for="{{ form.name.id_for_label }}">Room Name</label>
             {{form.name}}
           </div>
 
           <div class="form__group">
-            <label for="room_description">Room Description</label>
+            <label for="{{ form.description.id_for_label }}">Room Description</label>
             {{form.description}}
           </div>
           
@@ -70,4 +71,19 @@
     </div>
   </main>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+  bindRoomForm(document.getElementById("room-form"), {
+    {% if room %}
+      url: "{% url 'room-detail' room.pk %}",
+      method: "PATCH",
+    {% else %}
+      url: "{% url 'room-list' %}",
+      method: "POST",
+    {% endif %}
+    successUrl: "{% url 'home' %}"
+  });
+</script>
 {% endblock %}

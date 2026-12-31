@@ -67,3 +67,47 @@ if (photoInput)
 // Scroll to Bottom
 const conversationThread = document.querySelector(".room__box");
 if (conversationThread) conversationThread.scrollTop = conversationThread.scrollHeight;
+
+async function requestRoom(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    mode: "same-origin",
+    headers: { Accept: "application/json", ...options.headers }
+  });
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const errors = Object.entries(data || {}).map(([field, message]) =>
+      field === "detail" ? message : `${field}: ${message}`
+    );
+    throw new Error(errors.join(" ") || "Room request failed. Refresh the page and try again.");
+  }
+  return data;
+}
+
+function bindRoomForm(form, { url, method, successUrl }) {
+  const submit = form.querySelector('[type="submit"]');
+  const alert = form.querySelector('[role="alert"]');
+  window.addEventListener("pageshow", () => { submit.disabled = false; });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    alert.hidden = true;
+    const fields = new FormData(form);
+    const token = fields.get("csrfmiddlewaretoken");
+    fields.delete("csrfmiddlewaretoken");
+    try {
+      await requestRoom(url, {
+        method,
+        headers: { "X-CSRFToken": token },
+        body: method === "DELETE" ? undefined : fields
+      });
+      window.location.assign(successUrl);
+    } catch (error) {
+      alert.textContent = error.message;
+      alert.hidden = false;
+      submit.disabled = false;
+    }
+  });
+}
