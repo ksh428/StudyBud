@@ -1,3 +1,5 @@
 .venv/
 __pycache__/
 *.py[cod]
+studybud_data.json
+.env
