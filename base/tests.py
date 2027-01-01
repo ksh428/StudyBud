@@ -133,6 +133,27 @@ class RoomAPIPermissionTests(TestCase):
             'href="/profile/{}/"'.format(self.host.pk),
         )
 
+    def test_updated_bio_is_saved_and_displayed_on_profile(self):
+        self.client.force_login(self.host)
+
+        response = self.client.post(
+            '/update-user/',
+            {
+                'name': self.host.name,
+                'username': self.host.username,
+                'email': self.host.email,
+                'bio': 'Updated bio from the profile form.',
+            },
+        )
+
+        self.assertRedirects(response, '/profile/{}/'.format(self.host.pk))
+        self.host.refresh_from_db()
+        self.assertEqual(self.host.bio, 'Updated bio from the profile form.')
+        self.assertContains(
+            self.client.get('/profile/{}/'.format(self.host.pk)),
+            'Updated bio from the profile form.',
+        )
+
     def test_authenticated_user_can_create_room_and_cannot_set_host(self):
         self.client.force_authenticate(user=self.participant)
 
