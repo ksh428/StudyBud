@@ -3,3 +3,5 @@ __pycache__/
 *.py[cod]
 studybud_data.json
 .env
+commands.txt
+backups/

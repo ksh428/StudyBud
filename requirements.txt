@@ -1,0 +1,8 @@
+Django==5.2.20
+djangorestframework==3.18.3
+pillow==13.0.0
+psycopg[binary]==3.3.11
+python-dotenv==1.2.5
+
+# WSGI server for the Linux container
+gunicorn==27.0.1 ; sys_platform == "linux"
