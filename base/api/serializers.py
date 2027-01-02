@@ -1,3 +1,5 @@
+from django.urls import reverse
+from django.utils.timesince import timesince
 from rest_framework import serializers
 from base.models import Room, Topic, User
 
@@ -34,3 +36,37 @@ class HyperlinkedRoomSerializer(serializers.HyperlinkedModelSerializer):
                 else None
             )
         return super().update(instance, validated_data)
+
+
+class TopicSerializer(serializers.ModelSerializer):
+    room_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Topic
+        fields = ('id', 'name', 'room_count')
+
+
+class RoomListSerializer(serializers.ModelSerializer):
+    url = serializers.HyperlinkedIdentityField(view_name='room-detail')
+    host = UserSummarySerializer(read_only=True)
+    topic = serializers.StringRelatedField()
+    participant_count = serializers.IntegerField()
+    page_url = serializers.SerializerMethodField()
+    host_url = serializers.SerializerMethodField()
+    avatar = serializers.ImageField(source='host.avatar', default=None)
+    age = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Room
+        fields = ('id', 'url', 'page_url', 'name', 'description', 'topic', 'host',
+                  'host_url', 'avatar', 'participant_count', 'created', 'updated', 'age')
+
+    def get_page_url(self, room):
+        return reverse('room', args=[room.pk])
+
+    def get_host_url(self, room):
+        if room.host_id:
+            return reverse('user-profile', args=[room.host_id])
+
+    def get_age(self, room):
+        return f'{timesince(room.created)} ago'

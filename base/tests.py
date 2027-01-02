@@ -55,26 +55,17 @@ class RoomAPIPermissionTests(TestCase):
         response = self.client.get('/api/rooms/')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data['count'], 1)
         self.assertEqual(
-            response.data[0]['url'],
+            response.data['results'][0]['url'],
             'http://testserver/api/rooms/{}/'.format(self.room.pk),
         )
         self.assertEqual(
-            response.data[0]['host'],
+            response.data['results'][0]['host'],
             {'id': self.host.pk, 'username': 'room-host', 'name': 'Host Name'},
         )
-        self.assertEqual(
-            response.data[0]['participants'],
-            [
-                {
-                    'id': self.participant.pk,
-                    'username': 'room-participant',
-                    'name': 'Participant Name',
-                }
-            ],
-        )
-        self.assertEqual(response.data[0]['topic'], 'Python')
+        self.assertEqual(response.data['results'][0]['participant_count'], 1)
+        self.assertEqual(response.data['results'][0]['topic'], 'Python')
 
     def test_anonymous_can_retrieve_a_room(self):
         response = self.client.get('/api/rooms/{}/'.format(self.room.pk))
@@ -87,8 +78,8 @@ class RoomAPIPermissionTests(TestCase):
             created=timezone.now() - timedelta(days=5),
         )
 
-        response = self.client.get('/')
-        content = response.content.decode().replace('\xa0', ' ')
+        response = self.client.get('/api/rooms/')
+        content = response.data['results'][0]['age'].replace('\xa0', ' ')
 
         self.assertIn('5 days ago', content)
         self.assertNotIn('5 days days ago', content)
@@ -252,3 +243,26 @@ class RoomAPIPermissionTests(TestCase):
             Message.objects.filter(room=self.room, user=self.host).exists(),
         )
         self.assertFalse(self.room.participants.filter(pk=self.host.pk).exists())
+
+    def test_room_filters_and_pages(self):
+        Room.objects.create(name='ABC', host=self.host, description='Python', topic=self.topic)
+        Room.objects.create(name='Other', host=self.participant)
+        params = {'topic': self.topic.pk, 'ordering': 'name', 'page_size': 1, 'q': 'PYTHON'}
+        page = self.client.get('/api/rooms/', params).data
+        self.assertEqual(page['count'], 2)
+        self.assertEqual(page['results'][0]['name'], 'ABC')
+        self.assertTrue(page['next'])
+        params['page'] = 2
+        self.assertEqual(self.client.get('/api/rooms/', params).data['results'][0]['id'], self.room.pk)
+        self.assertEqual(self.client.get('/api/rooms/?topic=bad').status_code, 400)
+        self.assertEqual(self.client.get('/api/rooms/?ordering=host__email').status_code, 400)
+        self.assertEqual(self.client.get('/api/rooms/?search=other').data['count'], 1)
+
+    def test_topic_list_and_html(self):
+        self.assertEqual(self.client.get('/api/topics/').data, [
+            {'id': self.topic.pk, 'name': 'Python', 'room_count': 1}
+        ])
+        self.assertContains(self.client.get('/topics/'), '/api/topics/')
+        home = self.client.get('/')
+        self.assertContains(home, '/api/rooms/')
+        self.assertNotContains(home, self.room.name)

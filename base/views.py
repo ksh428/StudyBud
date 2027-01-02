@@ -66,21 +66,9 @@ def registeruser(request):
 
 
 def home(request):
-    q=request.GET.get('q') if request.GET.get('q') != None else ''
-    rooms=Room.objects.filter(
-        Q(topic__name__icontains=q) |
-        Q(name__icontains=q) |
-        Q(description__icontains=q)
-        )
-    topics=Topic.objects.all()[0:4]
-    room_count=rooms.count()
-    room_messages=Message.objects.filter(Q(room__topic__name__icontains=q))
-    context={
-        'rooms':rooms,
-        'topics':topics,
-        'room_count':room_count,
-        'room_messages':room_messages,
-    }
+    q = request.GET.get('q', '')
+    room_messages = Message.objects.filter(room__topic__name__icontains=q)
+    context = {'room_messages': room_messages}
     return render(request,'base/home.html',context)
 
 
@@ -129,16 +117,13 @@ def roomMembership(request, pk):
 
 def userProfile(request,pk):
     user=User.objects.get(id=pk)
-    rooms=user.room_set.all()
     room_messages=user.message_set.all()
-    topics=Topic.objects.all()
-    context={'user':user,'rooms':rooms,'room_messages':room_messages,'topics':topics}
+    context={'user':user,'room_messages':room_messages}
     return render(request,'base/profile.html',context)
 
 @login_required(login_url='login')
 def createRoom(request):
     form=RoomForm()
-    topics=Topic.objects.all()
     if request.method=='POST':
         topic_name=request.POST['topic']
         #if a new topic is entered whcich is not in the db then created will be true and return a new topic obj
@@ -153,13 +138,12 @@ def createRoom(request):
         )
         return redirect('home')
      
-    context={'form':form,'topics':topics}
+    context={'form':form}
     return render(request,'base/room_form.html',context)
 
 @login_required(login_url='login')
 def updateRoom(request,pk):
     room=Room.objects.get(id=pk)
-    topics=Topic.objects.all()
     form=RoomForm(instance=room) 
     if request.user!=room.host:
         return HttpResponse('Not allowed here')
@@ -173,7 +157,7 @@ def updateRoom(request,pk):
         room.save()
         return redirect('home')
 
-    context={'form':form,'topics':topics,'room':room}
+    context={'form':form,'room':room}
     return render(request,'base/room_form.html',context)
 
 @login_required(login_url='login')
@@ -212,10 +196,8 @@ def updateUser(request):
     return render(request,'base/update-user.html',context)
 
 def topicsPage(request):
-    q=request.GET.get('q') if request.GET.get('q') != None else ''
-    topics=Topic.objects.filter(name__icontains=q)
-    context={'topics':topics}
-    return render(request,'base/topics.html',context)
+    return render(request, 'base/topics.html')
+
 
 def activityPage(request):
     room_messages=Message.objects.all()
