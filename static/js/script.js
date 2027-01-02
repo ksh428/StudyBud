@@ -124,7 +124,7 @@ function roomCard(template, room) {
   title.textContent = room.name;
   const joined = card.querySelector(".roomListRoom__joined");
   joined.href = room.page_url;
-  joined.querySelector("span").textContent = room.participant_count + " Joined";
+  joined.querySelector("span").textContent = room.participant_count + " / " + room.capacity + " Joined";
   card.querySelector(".roomListRoom__topic").textContent = room.topic || "";
   return card;
 }

@@ -22,6 +22,11 @@ class HyperlinkedRoomSerializer(serializers.HyperlinkedModelSerializer):
             'url': {'view_name': 'room-detail'},
         }
 
+    def validate_capacity(self, value):
+        if self.instance and value < self.instance.participants.count():
+            raise serializers.ValidationError("Capacity cannot be below the current participant count.")
+        return value
+
     def create(self, validated_data):
         topic_name = validated_data.pop('topic', None)
         topic = Topic.objects.get_or_create(name=topic_name)[0] if topic_name else None
@@ -59,7 +64,7 @@ class RoomListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Room
         fields = ('id', 'url', 'page_url', 'name', 'description', 'topic', 'host',
-                  'host_url', 'avatar', 'participant_count', 'created', 'updated', 'age')
+                  'host_url', 'avatar', 'participant_count', 'capacity', 'created', 'updated', 'age')
 
     def get_page_url(self, room):
         return reverse('room', args=[room.pk])

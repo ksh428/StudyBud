@@ -60,8 +60,8 @@
               <form action="{% url 'room-membership' room.pk %}" method="POST">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="{% if is_participant %}leave{% else %}join{% endif %}" />
-                <button type="submit" class="btn btn--main">
-                  {% if is_participant %}Leave Room{% else %}Join Room{% endif %}
+                <button type="submit" class="btn btn--main" {% if not is_participant and participants.count >= room.capacity %}disabled{% endif %}>
+                  {% if is_participant %}Leave Room{% elif participants.count >= room.capacity %}Room full{% else %}Join Room{% endif %}
                 </button>
               </form>
               {% else %}
@@ -149,7 +149,7 @@
 
         <!--   Start -->
         <div class="participants">
-          <h3 class="participants__top">Participants <span>({{participants.count}} Joined)</span></h3>
+          <h3 class="participants__top">Participants <span>({{participants.count}} / {{room.capacity}} Joined)</span></h3>
           <div class="participants__list scroll">
            {% for user in participants %}
             <a href="{% url 'user-profile' user.pk %}" class="participant">

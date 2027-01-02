@@ -1,4 +1,4 @@
-import email
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
@@ -23,11 +23,15 @@ class Room(models.Model):
     topic=models.ForeignKey(Topic,on_delete=models.SET_NULL,null=True)
     name=models.CharField(max_length=200)
     description=models.TextField(null=True,blank=True) #blank used for form
+    capacity = models.PositiveIntegerField(default=100, validators=[MinValueValidator(1)])
     participants=models.ManyToManyField(User,related_name='participants',blank=True)
     updated=models.DateTimeField(auto_now=True)
     created=models.DateTimeField(auto_now_add=True) #take snap only once
     class Meta:
         ordering= ['-updated','-created']
+        constraints = [
+            models.CheckConstraint(condition=models.Q(capacity__gte=1), name='room_capacity_positive')
+        ]
 
     def __str__(self):
         return self.name

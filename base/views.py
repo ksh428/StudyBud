@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 from .forms import RoomForm,UserForm,MyUserCreationForm
 
 
+from django.db import transaction
 from django.db.models import Q
 
 def loginPage(request):
@@ -101,12 +102,19 @@ def room(request,pk):
 
 @login_required(login_url='login')
 @require_POST
+@transaction.atomic
 def roomMembership(request, pk):
-    room = get_object_or_404(Room, pk=pk)
+    # All joins, leaves and capacity edits serialize on this room row.
+    room = get_object_or_404(Room.objects.select_for_update(), pk=pk)
     action = request.POST.get('action')
 
     if action == 'join':
-        room.participants.add(request.user)
+        if room.participants.filter(pk=request.user.pk).exists():
+            return redirect('room', pk=pk)
+        if room.participants.count() >= room.capacity:
+            messages.error(request, 'This room is full.')
+        else:
+            room.participants.add(request.user)
     elif action == 'leave':
         room.participants.remove(request.user)
     else:
@@ -123,42 +131,37 @@ def userProfile(request,pk):
 
 @login_required(login_url='login')
 def createRoom(request):
-    form=RoomForm()
-    if request.method=='POST':
-        topic_name=request.POST['topic']
-        #if a new topic is entered whcich is not in the db then created will be true and return a new topic obj
-        #if the topic already exists then created will be false and the topci obj is returend
-        topic,created=Topic.objects.get_or_create(name=topic_name) ##
+    return room_form(request)
 
-        Room.objects.create(
-            host=request.user,
-            topic=topic,
-            name=request.POST['name'],
-            description=request.POST['description'],
-        )
-        return redirect('home')
-     
-    context={'form':form}
-    return render(request,'base/room_form.html',context)
 
 @login_required(login_url='login')
-def updateRoom(request,pk):
-    room=Room.objects.get(id=pk)
-    form=RoomForm(instance=room) 
-    if request.user!=room.host:
-        return HttpResponse('Not allowed here')
+def updateRoom(request, pk):
+    rooms = Room.objects.select_for_update() if request.method == 'POST' else Room.objects.all()
+    with transaction.atomic():
+        room = get_object_or_404(rooms, pk=pk)
+        if request.user != room.host:
+            return HttpResponse('Not allowed here', status=403)
+        return room_form(request, room)
 
-    if request.method=='POST':
-        topic_name=request.POST['topic']
-        topic,created=Topic.objects.get_or_create(name=topic_name)
-        room.name=request.POST['name']
-        room.topic=topic
-        room.description=request.POST['description']
-        room.save()
-        return redirect('home')
 
-    context={'form':form,'room':room}
-    return render(request,'base/room_form.html',context)
+def room_form(request, room=None):
+    form = RoomForm(instance=room)
+    topic_name = room.topic.name if room and room.topic else ''
+    if request.method == 'POST':
+        data = request.POST.copy()
+        data.setdefault('capacity', form.instance.capacity)
+        topic_name = data.get('topic', '').strip()
+        form = RoomForm(data, instance=room)
+        if form.is_valid():
+            obj = form.save(commit=False)
+            obj.host = request.user
+            obj.topic = Topic.objects.get_or_create(name=topic_name)[0] if topic_name else None
+            obj.save()
+            return redirect('home')
+    return render(request, 'base/room_form.html', {
+        'form': form, 'room': room, 'topic_name': topic_name,
+    })
+
 
 @login_required(login_url='login')
 def deleteRoom(request,pk):

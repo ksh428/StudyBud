@@ -2,6 +2,7 @@ from rest_framework import generics
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
+from django.db import transaction
 from django.db.models import Count, Q
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
@@ -71,6 +72,16 @@ class RoomList(generics.ListCreateAPIView):
 class RoomDetail(generics.RetrieveUpdateDestroyAPIView):
     queryset = Room.objects.select_related('host', 'topic').prefetch_related('participants')
     serializer_class = HyperlinkedRoomSerializer
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        # Both PUT and PATCH enter here before DRF fetches and validates the room.
+        return super().update(request, *args, **kwargs)
+
+    def get_queryset(self):
+        if self.request.method in ('PUT', 'PATCH'):
+            return Room.objects.select_for_update()
+        return super().get_queryset()
 
     def get_permissions(self):
         if self.request.method in ('PUT', 'PATCH', 'DELETE'):

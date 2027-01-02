@@ -22,9 +22,10 @@
           <form id="room-form" class="form" action="" method="POST">
           {% csrf_token %}
           <p role="alert" hidden></p>
+          {{ form.errors }}
           <div class="form__group">
               <label for="room_topic">Topic Name</label>
-              <input required type="text" id="room_topic" value="{{room.topic.name}}" name="topic" list="topic-list"/>
+              <input required type="text" id="room_topic" value="{{ topic_name }}" name="topic" list="topic-list"/>
               <datalist id="topic-list" data-topics="{% url 'topic-list' %}"></datalist>
               
             </div>
@@ -34,6 +35,10 @@
             {{form.name}}
           </div>
 
+          <div class="form__group">
+            <label for="{{ form.capacity.id_for_label }}">Maximum participants</label>
+            {{ form.capacity }}
+          </div>
           <div class="form__group">
             <label for="{{ form.description.id_for_label }}">Room Description</label>
             {{form.description}}

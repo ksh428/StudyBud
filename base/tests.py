@@ -1,4 +1,9 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Barrier
+
+from django.db import connection, connections
+from django.test import Client, TransactionTestCase, skipUnlessDBFeature
 
 from django.test import TestCase
 from django.utils import timezone
@@ -266,3 +271,61 @@ class RoomAPIPermissionTests(TestCase):
         home = self.client.get('/')
         self.assertContains(home, '/api/rooms/')
         self.assertNotContains(home, self.room.name)
+
+    def test_capacity_edits_and_full_room(self):
+        self.client.force_login(self.host)
+        url = f'/api/rooms/{self.room.pk}/'
+        self.assertEqual(self.client.patch(url, {'capacity': 0}).status_code, 400)
+        self.assertEqual(self.client.patch(url, {'capacity': 1}).status_code, 200)
+        membership = f'/room/{self.room.pk}/membership/'
+        self.assertContains(self.client.post(membership, {'action': 'join'}, follow=True), 'Room full')
+        self.assertEqual(list(self.room.participants.all()), [self.participant])
+        self.client.force_login(self.participant)
+        self.client.post(membership, {'action': 'join'})
+        self.assertEqual(self.room.participants.count(), 1)
+        self.client.post(membership, {'action': 'leave'})
+        self.assertEqual(self.room.participants.count(), 0)
+
+    def test_cannot_shrink_below_membership(self):
+        self.room.participants.add(self.host)
+        self.client.force_login(self.host)
+        response = self.client.patch(f'/api/rooms/{self.room.pk}/', {'capacity': 1})
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(f'/update-room/{self.room.pk}/', {
+            'capacity': 1, 'name': self.room.name, 'topic': self.topic.name,
+        })
+        self.assertContains(response, 'Capacity cannot be below')
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.capacity, 100)
+
+
+@skipUnlessDBFeature('has_select_for_update')
+class RoomConcurrencyTests(TransactionTestCase):
+    def test_two_requests_competing_for_one_place(self):
+        room = Room.objects.create(name='Last seat', capacity=1)
+        clients = [Client(), Client()]
+        for i, client in enumerate(clients):
+            user = User.objects.create_user(username=f'user{i}', email=f'{i}@example.org')
+            client.force_login(user)
+
+        ready = Barrier(2, timeout=10)
+
+        def join(client):
+            # Synchronize both transactions immediately before acquiring the room lock.
+            def synchronize(execute, sql, params, many, context):
+                if 'FOR UPDATE' in sql and 'base_room' in sql:
+                    ready.wait()
+                return execute(sql, params, many, context)
+
+            try:
+                with connection.execute_wrapper(synchronize):
+                    response = client.post(f'/room/{room.pk}/membership/', {'action': 'join'})
+                return response.status_code, list(response.wsgi_request._messages)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(join, clients))
+        self.assertEqual([code for code, _ in responses], [302, 302])
+        self.assertEqual([str(m) for _, errors in responses for m in errors], ['This room is full.'])
+        self.assertEqual(room.participants.count(), 1)
